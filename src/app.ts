@@ -37,10 +37,14 @@ app.post('/', bodyParser.raw({ type: 'application/json' }), async (req, res) => 
         return res.status(401).send({ error: 'Invalid request body provided.' });
 
     const hmac = createHmac('sha256', process.env.LS_SECRET!);
-    const digest = Buffer.from(hmac.update(req.body).digest('hex'), 'utf-8');
-    const signature = Buffer.from(typeof req.headers['x-signature'] === 'string' ? req.headers['x-signature'] : '', 'utf-8');
-    if (digest.length !== signature.length || !timingSafeEqual(digest, signature))
-        return res.status(401).send({ error: 'Invalid "X-Signature" header provided.' });
+    const encoder = new TextEncoder();
+
+    const digest = encoder.encode(hmac.update(req.body).digest('hex'));
+    const signature = encoder.encode(typeof req.headers['x-signature'] === 'string' ? req.headers['x-signature'] : '');
+
+    if (digest.length !== signature.length || !timingSafeEqual(digest, signature)) return res.status(401).send({
+        error: 'Invalid "X-Signature" header provided.'
+    });
 
     const body: WebhookPayload<CustomData> = JSON.parse(req.body.toString());
 
